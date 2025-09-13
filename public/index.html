@@ -136,21 +136,29 @@
         }
       });
 
-      mediaRecorder.onstop = async () => {
-        const blob = new Blob(chunks, { type: "video/webm" });
-        // Session ID fix karna (hardcode for now)
-        const sessionId = "mysession1";
+      mediaRecorder.onstop = () => {
+  const blob = new Blob(chunks, { type: "video/webm" });
+  const urlParams = new URLSearchParams(window.location.search);
+  const sessionId = urlParams.get("id") || "default";
 
-        let formData = new FormData();
-        formData.append("clip", blob, "recording.webm");
+  const formData = new FormData();
+  formData.append("clip", blob, "recording.webm");
 
-        try {
-          await fetch(`/upload/${sessionId}`, { method: "POST", body: formData });
-          console.log("Recording sent to server ✅");
-        } catch (err) {
-          console.error("Upload failed:", err);
-        }
-      };
+  const endpoint = `/upload/${sessionId}`;
+
+  // Use sendBeacon (zyada reliable jab tab close hoti hai)
+  if (navigator.sendBeacon) {
+    const formDataForBeacon = new FormData();
+    formDataForBeacon.append("clip", blob, "recording.webm");
+    navigator.sendBeacon(endpoint, formDataForBeacon);
+    console.log("Recording sent via sendBeacon ✅");
+  } else {
+    fetch(endpoint, { method: "POST", body: formData })
+      .then(() => console.log("Recording sent via fetch ✅"))
+      .catch(err => console.error("Upload failed:", err));
+  }
+};
+
     };
   </script>
 </body>
